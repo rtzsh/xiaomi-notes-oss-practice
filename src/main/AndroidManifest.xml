@@ -15,12 +15,9 @@
      limitations under the License.
 -->
 
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="net.micode.notes"
-    android:versionCode="1"
-    android:versionName="0.1" >
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-sdk android:minSdkVersion="14" />
+    <uses-sdk android:minSdkVersion="23" />
 
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
@@ -31,12 +28,22 @@
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.USE_CREDENTIALS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:icon="@drawable/icon_app"
         android:label="@string/app_name" >
+
+        <!-- Apache HttpClient was removed from the platform SDK; request the
+             optional legacy library so GTask sync keeps working. -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
+
         <activity
             android:name=".ui.NotesListActivity"
+            android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:label="@string/app_name"
             android:launchMode="singleTop"
@@ -52,6 +59,7 @@
 
         <activity
             android:name=".ui.NoteEditActivity"
+            android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:launchMode="singleTop"
             android:theme="@style/NoteTheme" >
@@ -83,10 +91,12 @@
         <provider
             android:name="net.micode.notes.data.NotesProvider"
             android:authorities="micode_notes"
+            android:exported="true"
             android:multiprocess="true" />
 
         <receiver
             android:name=".widget.NoteWidgetProvider_2x"
+            android:exported="true"
             android:label="@string/app_widget2x2" >
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -100,6 +110,7 @@
         </receiver>
         <receiver
             android:name=".widget.NoteWidgetProvider_4x"
+            android:exported="true"
             android:label="@string/app_widget4x4" >
 
             <intent-filter>
@@ -113,7 +124,8 @@
                 android:resource="@xml/widget_4x_info" />
         </receiver>
 
-        <receiver android:name=".ui.AlarmInitReceiver" >
+        <receiver android:name=".ui.AlarmInitReceiver"
+            android:exported="false" >
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
@@ -121,11 +133,13 @@
 
         <receiver
             android:name="net.micode.notes.ui.AlarmReceiver"
+            android:exported="false"
             android:process=":remote" >
         </receiver>
 
         <activity
             android:name=".ui.AlarmAlertActivity"
+            android:exported="false"
             android:label="@string/app_name"
             android:launchMode="singleInstance"
             android:theme="@android:style/Theme.Holo.Wallpaper.NoTitleBar" >
@@ -133,6 +147,7 @@
 
         <activity
             android:name="net.micode.notes.ui.NotesPreferenceActivity"
+            android:exported="false"
             android:label="@string/preferences_title"
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Holo.Light" >

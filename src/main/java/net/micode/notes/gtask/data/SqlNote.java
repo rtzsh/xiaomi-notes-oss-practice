@@ -38,6 +38,14 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 
 
+/**
+ * 同步子系统中的「本地便签镜像」：把 note/data 两表的一行数据读入内存，并支持与
+ * Google Tasks 的 JSON 表示互相转换。
+ *
+ * <p>{@link #commit(boolean)} 是核心：新建时 insert note 及其 data；更新时按 version
+ * 做乐观锁校验，冲突则放弃本次写入（{@code validateVersion=true} 时）。每次提交后都会
+ * 重新 {@code loadFromCursor} 刷新本地状态，保证下次同步拿到最新 version。</p>
+ */
 public class SqlNote {
     private static final String TAG = SqlNote.class.getSimpleName();
 

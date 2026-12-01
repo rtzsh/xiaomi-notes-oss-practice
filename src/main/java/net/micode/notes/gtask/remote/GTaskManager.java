@@ -48,6 +48,21 @@ import java.util.Iterator;
 import java.util.Map;
 
 
+/**
+ * 同步调度器（单例）：负责与 Google Tasks 做双向同步。
+ *
+ * <p>同步分为四个阶段：</p>
+ * <ol>
+ *   <li>{@code initGTaskList}：拉取远端任务列表，建立 gid→节点、meta 信息的映射；</li>
+ *   <li>{@code syncFolder}：先同步文件夹（含根目录、通话记录目录、回收站）；</li>
+ *   <li>{@code syncContent}：逐条比较本地 note 与远端 task 的 lastModified 和
+ *       local_modified，决定 ADD/UPDATE/DELETE 方向，并把操作累积到 GTaskClient；</li>
+ *   <li>{@code refreshLocalSyncId}：提交远端变更并回写本地 sync_id。</li>
+ * </ol>
+ *
+ * <p>整个流程用 {@code mSyncing}/{@code mCancelled} 两个标志位控制重入与取消，
+ * 所有临时 Map 在 finally 中清空，避免同步失败后残留脏状态。</p>
+ */
 public class GTaskManager {
     private static final String TAG = GTaskManager.class.getSimpleName();
 
