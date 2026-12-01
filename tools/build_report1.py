@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """Build the reading / annotation / maintenance report."""
 import sys
 sys.path.insert(0, r"C:\Users\Lenovo\Documents\deepseek-harness\default-workspace\oss-practice\xiaomi-notes\tools")
@@ -186,14 +186,14 @@ para(doc, "数据库层面，V5 迁移只使用 ALTER TABLE ADD COLUMN，两列�
 
 h(doc, 2, "3.3  维护代码数量及其质量情况")
 para(doc, "维护共改动 34 个文件，Java 代码新增 1 616 行、删除 46 行（含新增类 7 个、测试类 3 个）。"
-          "其中新增功能约 1 100 行，缺陷修复与兼容性改造约 500 行。具体统计如表 6 所示。")
+          "其中新增功能约 1 323 行，缺陷修复与兼容性改造约 293 行。具体统计如表 6 所示。")
 table(doc,
       ["序号", "维护项", "涉及文件数", "Java 代码变化"],
       [
-          ["1", "构建与兼容性适配", "9", "+275 / -13"],
+          ["1", "构建与兼容性适配", "9", "+50 / -7"],
           ["2", "数据层缺陷修复", "5", "+243 / -33"],
-          ["3", "AI 摘要与标签", "16", "+973 / -6"],
-          ["4", "Markdown 导出与设置", "4", "+444 / -0"],
+          ["3", "AI 摘要与标签", "16", "+887 / -6"],
+          ["4", "Markdown 导出与设置", "4", "+436 / -0"],
           ["合计", "4 项", "34", "+1 616 / -46"],
       ],
       widths=[1.5, 6.0, 3.5, 4.5],
@@ -270,4 +270,5 @@ para(doc, "问题：模型会自信地给出并不存在的 API（例如建议�
 
 doc.save(os.path.join(DOC, "开源软件泛读、标注和维护报告.docx"))
 print("report1 saved")
+
 
