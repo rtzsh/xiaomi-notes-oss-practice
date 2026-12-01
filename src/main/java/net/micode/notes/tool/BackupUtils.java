@@ -36,6 +36,16 @@ import java.io.IOException;
 import java.io.PrintStream;
 
 
+/**
+ * 便签备份工具：把全部文件夹与便签导出为人类可读的纯文本文件。
+ *
+ * <p>导出顺序与界面一致：先遍历用户文件夹并导出其中便签，再导出根目录下的便签；
+ * 通话便签额外输出号码、通话时间与录音位置。文件名包含日期，落地在 SD 卡应用目录。</p>
+ *
+ * <p>注意：该实现依赖 {@code WRITE_EXTERNAL_STORAGE}，在 Android 10+ 的分区存储下
+ * 已不再适用；维护版本新增的 Markdown 导出改用 SAF（{@code ACTION_CREATE_DOCUMENT}），
+ * 不再需要存储权限。</p>
+ */
 public class BackupUtils {
     private static final String TAG = "BackupUtils";
     // Singleton stuff

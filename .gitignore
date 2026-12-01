@@ -10,3 +10,6 @@ local.properties
 
 # OS
 Thumbs.db
+
+__pycache__/
+*.pyc
