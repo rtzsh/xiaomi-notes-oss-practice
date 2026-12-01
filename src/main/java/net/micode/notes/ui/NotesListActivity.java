@@ -28,6 +28,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
@@ -61,12 +62,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import net.micode.notes.R;
+import net.micode.notes.ai.AiConfig;
 import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.gtask.remote.GTaskSyncService;
 import net.micode.notes.model.WorkingNote;
 import net.micode.notes.tool.BackupUtils;
 import net.micode.notes.tool.DataUtils;
+import net.micode.notes.tool.MarkdownExporter;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.ui.NotesListAdapter.AppWidgetAttribute;
 import net.micode.notes.widget.NoteWidgetProvider_2x;
@@ -76,8 +79,24 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+/**
+ * 便签列表页：应用主入口，用状态机区分「根目录 / 子文件夹 / 通话记录」三种视图。
+ *
+ * <p>数据加载走 {@link AsyncQueryHandler}，避免在主线程查询数据库；长按便签进入
+ * {@code ActionMode} 多选，支持批量删除、批量移动。文件夹的新建/重命名/删除通过
+ * 上下文菜单完成。维护新增了 Markdown 导出入口与 AI 设置入口。</p>
+ */
 public class NotesListActivity extends Activity implements OnClickListener, OnItemLongClickListener {
     private static final int FOLDER_NOTE_LIST_QUERY_TOKEN = 0;
 
@@ -135,6 +154,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     private final static int REQUEST_CODE_OPEN_NODE = 102;
     private final static int REQUEST_CODE_NEW_NODE  = 103;
 
+    private final static int REQUEST_CODE_EXPORT_MARKDOWN = 104;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -149,6 +170,11 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_CODE_EXPORT_MARKDOWN && resultCode == RESULT_OK
+                && data != null && data.getData() != null) {
+            exportMarkdownTo(data.getData());
+            return;
+        }
         if (resultCode == RESULT_OK
                 && (requestCode == REQUEST_CODE_OPEN_NODE || requestCode == REQUEST_CODE_NEW_NODE)) {
             mNotesListAdapter.changeCursor(null);
@@ -812,6 +838,12 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             case R.id.menu_search:
                 onSearchRequested();
                 break;
+            case R.id.menu_export_markdown:
+                startMarkdownExport();
+                break;
+            case R.id.menu_ai_settings:
+                showAiSettingsDialog();
+                break;
             default:
                 break;
         }
@@ -864,6 +896,163 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             }
 
         }.execute();
+    }
+
+    /**
+     * 打开系统文件选择器，把全部便签导出为 Markdown。
+     */
+    private void startMarkdownExport() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/markdown");
+        String timestamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        intent.putExtra(Intent.EXTRA_TITLE, "xiaomi-notes-" + timestamp + ".md");
+        try {
+            startActivityForResult(intent, REQUEST_CODE_EXPORT_MARKDOWN);
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, getString(R.string.export_markdown_failed, e.toString()),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void exportMarkdownTo(final Uri uri) {
+        new AsyncTask<Void, Void, String>() {
+            @Override
+            protected String doInBackground(Void... unused) {
+                OutputStream os = null;
+                try {
+                    String markdown = buildMarkdownDocument();
+                    os = getContentResolver().openOutputStream(uri);
+                    if (os == null) {
+                        return "cannot open output stream";
+                    }
+                    os.write(markdown.getBytes("UTF-8"));
+                    os.flush();
+                    return null;
+                } catch (Exception e) {
+                    Log.e(TAG, "export markdown failed", e);
+                    return e.getMessage();
+                } finally {
+                    if (os != null) {
+                        try {
+                            os.close();
+                        } catch (IOException ignored) {
+                            // ignore
+                        }
+                    }
+                }
+            }
+
+            @Override
+            protected void onPostExecute(String error) {
+                if (error == null) {
+                    Toast.makeText(NotesListActivity.this,
+                            getString(R.string.export_markdown_success, uri.getLastPathSegment()),
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(NotesListActivity.this,
+                            getString(R.string.export_markdown_failed, error),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        }.execute();
+    }
+
+    /** 查询所有文件夹与便签，组装成 Markdown 导出模型。 */
+    private String buildMarkdownDocument() {
+        Map<Long, String> folderNames = new HashMap<Long, String>();
+        Cursor folderCursor = null;
+        try {
+            folderCursor = getContentResolver().query(Notes.CONTENT_NOTE_URI,
+                    new String[] { NoteColumns.ID, NoteColumns.SNIPPET },
+                    NoteColumns.TYPE + "=?",
+                    new String[] { String.valueOf(Notes.TYPE_FOLDER) }, null);
+            if (folderCursor != null) {
+                while (folderCursor.moveToNext()) {
+                    folderNames.put(folderCursor.getLong(0), folderCursor.getString(1));
+                }
+            }
+        } finally {
+            if (folderCursor != null) {
+                folderCursor.close();
+            }
+        }
+
+        Map<Long, MarkdownExporter.Folder> folders =
+                new LinkedHashMap<Long, MarkdownExporter.Folder>();
+        MarkdownExporter.Folder root = new MarkdownExporter.Folder(getString(R.string.app_name));
+        folders.put((long) Notes.ID_ROOT_FOLDER, root);
+
+        Cursor noteCursor = null;
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
+        try {
+            noteCursor = getContentResolver().query(Notes.CONTENT_NOTE_URI,
+                    new String[] { NoteColumns.ID, NoteColumns.PARENT_ID,
+                            NoteColumns.MODIFIED_DATE, NoteColumns.SNIPPET, NoteColumns.AI_TAGS },
+                    NoteColumns.TYPE + "=? AND " + NoteColumns.PARENT_ID + "<>?",
+                    new String[] { String.valueOf(Notes.TYPE_NOTE),
+                            String.valueOf(Notes.ID_TRASH_FOLER) },
+                    NoteColumns.MODIFIED_DATE + " DESC");
+            if (noteCursor != null) {
+                while (noteCursor.moveToNext()) {
+                    long parentId = noteCursor.getLong(1);
+                    MarkdownExporter.Folder folder = folders.get(parentId);
+                    if (folder == null) {
+                        String name = folderNames.get(parentId);
+                        if (parentId == Notes.ID_CALL_RECORD_FOLDER) {
+                            name = getString(R.string.call_record_folder_name);
+                        }
+                        if (name == null || name.length() == 0) {
+                            name = getString(R.string.app_name) + " " + parentId;
+                        }
+                        folder = new MarkdownExporter.Folder(name);
+                        folders.put(parentId, folder);
+                    }
+                    String snippet = noteCursor.getString(3);
+                    if (snippet == null) {
+                        snippet = "";
+                    }
+                    folder.add(new MarkdownExporter.Entry(
+                            MarkdownExporter.extractTitle(snippet),
+                            snippet,
+                            format.format(new Date(noteCursor.getLong(2))),
+                            noteCursor.getString(4)));
+                }
+            }
+        } finally {
+            if (noteCursor != null) {
+                noteCursor.close();
+            }
+        }
+
+        List<MarkdownExporter.Folder> list =
+                new ArrayList<MarkdownExporter.Folder>(folders.values());
+        return MarkdownExporter.export(getString(R.string.export_markdown_doc_title), list);
+    }
+
+    /** 配置大模型端点、Key 与模型名；Key 为空时自动使用本地摘要。 */
+    private void showAiSettingsDialog() {
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_ai_settings, null);
+        final EditText endpoint = (EditText) view.findViewById(R.id.et_ai_endpoint);
+        final EditText apiKey = (EditText) view.findViewById(R.id.et_ai_api_key);
+        final EditText model = (EditText) view.findViewById(R.id.et_ai_model);
+        endpoint.setText(AiConfig.getEndpoint(this));
+        apiKey.setText(AiConfig.getApiKey(this));
+        model.setText(AiConfig.getModel(this));
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ai_settings_title)
+                .setView(view)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        AiConfig.save(NotesListActivity.this, endpoint.getText().toString(),
+                                apiKey.getText().toString(), model.getText().toString());
+                        Toast.makeText(NotesListActivity.this, R.string.ai_settings_saved,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private boolean isSyncMode() {
