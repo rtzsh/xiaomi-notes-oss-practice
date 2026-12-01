@@ -16,7 +16,7 @@ title(doc,
 h(doc, 1, "1  待分析开源软件概述")
 para(doc, "分析对象为小米便签社区开源版 MiCode/Notes。软件使用 Java 语言与 Android 原生框架开发，"
           "代码规模为 39 个源文件、7 395 行有效代码、8 601 行（含注释与空行），划分为 data、model、tool、gtask、"
-          "ui、widget 六个子系统（九个包）。")
+          "ui、widget 六个子系统。")
 para(doc, "从代码组织看，它是典型的 2013 年前后 Android 应用：使用 ContentProvider + SQLite 存储，使用 Activity + "
           "ActionBar 构建界面，使用 Service + AsyncTask 完成同步，没有引入任何第三方依赖。也正因为年代较早，"
           "它同时具备「结构清晰」与「技术债明显」两个特征，非常适合作为质量分析的样本。")

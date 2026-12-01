@@ -140,6 +140,8 @@ def snippet(doc, text):
     p.paragraph_format.left_indent = Cm(0.6)
     p.paragraph_format.space_before = Pt(3)
     p.paragraph_format.space_after = Pt(3)
+    p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.keep_together = True
     pPr = p._p.get_or_add_pPr()
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
@@ -172,7 +174,7 @@ def figure(doc, filename, text, width_cm=14.5):
     caption(doc, text)
 
 
-def screenshot(doc, filename, text, width_cm=7.6):
+def screenshot(doc, filename, text, width_cm=6.4):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(6)

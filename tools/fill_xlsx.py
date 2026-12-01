@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """Fill the team self-evaluation workbook."""
 import os
 from openpyxl import load_workbook
@@ -23,9 +23,9 @@ values = {
           "修复：通话便签查询崩溃、批量删除失效、版本号更新空指针/SQL 注入、游标泄漏、新建便签 NPE；"
           "兼容：Android 12+ 组件导出声明、通知 API 迁移、Apache HttpClient 依赖处理",
     "B9": "1 616 行（Java，含新增 7 个类、3 个测试类）",
-    "B10": "17 页",
+    "B10": "16 页",
     "B11": "8 张（用例图、包图、类图、架构图 2 张、运行截图 3 张）",
-    "B12": "9 页",
+    "B12": "8 页",
     "B13": "1 张（最长方法与圈复杂度对比图）",
     "B15": "张三：1.05；李四：1.10；王五：0.95；赵六：0.90。说明：贡献度按代码量、文档撰写与答辩分工综合评定，"
            "平均值为 1.0；张三负责数据层缺陷与单元测试，李四负责 AI 功能与数据库迁移，王五负责 Markdown 导出与"
@@ -42,3 +42,5 @@ for row in ws.iter_rows(min_row=4, max_row=15, min_col=2, max_col=2):
 
 wb.save(OUT)
 print("xlsx saved", OUT)
+
+

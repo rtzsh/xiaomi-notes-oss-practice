@@ -31,7 +31,7 @@ para(doc, "对应的用例模型如图 1 所示。参与者只有「用户」一
 figure(doc, "fig_usecase_before.png", "图 1  小米便签原始用例图", 15)
 
 h(doc, 2, "1.2  开源软件的软件架构及各个包和类的作用")
-para(doc, "该软件采用典型的 Android 分层架构，类被组织成六个子系统（九个包）。表现层（ui、widget）只负责界面与交互，"
+para(doc, "该软件采用典型的 Android 分层架构，类被组织成六个子系统。表现层（ui、widget）只负责界面与交互，"
           "业务层（model）维护编辑态数据，数据层（data）通过 ContentProvider 暴露数据库，同步子系统（gtask）独立完成"
           "与 Google Tasks 的协议转换，工具包（tool）提供无状态的辅助方法。子系统之间的依赖关系如图 2 所示。")
 figure(doc, "fig_package.png", "图 2  小米便签包图", 14)
