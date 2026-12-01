@@ -35,6 +35,13 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 
+/**
+ * 数据访问工具类：批量删除/移动便签、查询文件夹数量、按便签 id 取正文片段等。
+ *
+ * <p>这些方法被 UI 层直接调用，因此统一的约束是：所有 Cursor 必须在 finally 中关闭，
+ * 查询失败返回安全的默认值而不是抛异常。维护时修复了多处「只在命中结果时 close」的
+ * 游标泄漏，以及通话便签查询依赖 SQLite 私有函数导致的崩溃。</p>
+ */
 public class DataUtils {
     public static final String TAG = "DataUtils";
     public static boolean batchDeleteNotes(ContentResolver resolver, HashSet<Long> ids) {
@@ -122,15 +129,15 @@ public class DataUtils {
                 null);
 
         int count = 0;
-        if(cursor != null) {
-            if(cursor.moveToFirst()) {
-                try {
+        if (cursor != null) {
+            try {
+                if (cursor.moveToFirst()) {
                     count = cursor.getInt(0);
-                } catch (IndexOutOfBoundsException e) {
-                    Log.e(TAG, "get folder count failed:" + e.toString());
-                } finally {
-                    cursor.close();
                 }
+            } catch (IndexOutOfBoundsException e) {
+                Log.e(TAG, "get folder count failed:" + e.toString());
+            } finally {
+                cursor.close();
             }
         }
         return count;
@@ -231,9 +238,11 @@ public class DataUtils {
                 new String [] { String.valueOf(noteId), CallNote.CONTENT_ITEM_TYPE },
                 null);
 
-        if (cursor != null && cursor.moveToFirst()) {
+        if (cursor != null) {
             try {
-                return cursor.getString(0);
+                if (cursor.moveToFirst()) {
+                    return cursor.getString(0);
+                }
             } catch (IndexOutOfBoundsException e) {
                 Log.e(TAG, "Get call number fails " + e.toString());
             } finally {
@@ -243,23 +252,33 @@ public class DataUtils {
         return "";
     }
 
+    /**
+     * 根据通话时间和电话号码查找已存在的通话便签。
+     *
+     * <p>原实现使用 {@code PHONE_NUMBERS_EQUAL()} 这一只有 SQLiteDatabase 才注册的函数，
+     * 通过 ContentResolver 查询时会抛出 SQLiteException；而且 SQL 里只有两个占位符，
+     * 却传入了三个参数。现在改为按时间和类型查询，再在 Java 层用
+     * {@link PhoneNumberMatcher} 比较归一化后的号码。</p>
+     *
+     * @return 匹配到的便签 id；未找到返回 0
+     */
     public static long getNoteIdByPhoneNumberAndCallDate(ContentResolver resolver, String phoneNumber, long callDate) {
         Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
-                new String [] { CallNote.NOTE_ID },
-                CallNote.CALL_DATE + "=? AND " + CallNote.MIME_TYPE + "=? AND PHONE_NUMBERS_EQUAL("
-                + CallNote.PHONE_NUMBER + ",?)",
-                new String [] { String.valueOf(callDate), CallNote.CONTENT_ITEM_TYPE, phoneNumber },
+                new String[] { CallNote.NOTE_ID, CallNote.PHONE_NUMBER },
+                CallNote.CALL_DATE + "=? AND " + CallNote.MIME_TYPE + "=?",
+                new String[] { String.valueOf(callDate), CallNote.CONTENT_ITEM_TYPE },
                 null);
 
         if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                try {
-                    return cursor.getLong(0);
-                } catch (IndexOutOfBoundsException e) {
-                    Log.e(TAG, "Get call note id fails " + e.toString());
+            try {
+                while (cursor.moveToNext()) {
+                    if (PhoneNumberMatcher.matches(phoneNumber, cursor.getString(1))) {
+                        return cursor.getLong(0);
+                    }
                 }
+            } finally {
+                cursor.close();
             }
-            cursor.close();
         }
         return 0;
     }

@@ -35,6 +35,21 @@ import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.data.NotesDatabaseHelper.TABLE;
 
 
+/**
+ * 便签 ContentProvider：把 SQLite 封装成 {@code content://micode_notes/...} 形式的 URI 接口。
+ *
+ * <p>URI 设计：{@code note}、{@code note/#}、{@code data}、{@code data/#}，
+ * 另外注册 {@code search} 与 SearchManager 的 suggest 路径，供系统搜索框使用。
+ * 所有写操作成功后都会 {@code notifyChange}，列表页通过 AsyncQueryHandler 自动刷新。</p>
+ *
+ * <p>维护要点：</p>
+ * <ul>
+ *   <li>删除便签时必须兼容 {@code selection == null}，否则原实现会拼出
+ *       {@code (null) AND _id>0} 导致批量删除静默失效；</li>
+ *   <li>更新便签前会调用 {@link #increaseNoteVersion} 递增 version，作为同步冲突检测的
+ *       乐观锁；参数绑定交给 SQLite，避免手工替换占位符带来的注入风险。</li>
+ * </ul>
+ */
 public class NotesProvider extends ContentProvider {
     private static final UriMatcher mMatcher;
 
@@ -189,8 +204,13 @@ public class NotesProvider extends ContentProvider {
         boolean deleteData = false;
         switch (mMatcher.match(uri)) {
             case URI_NOTE:
-                selection = "(" + selection + ") AND " + NoteColumns.ID + ">0 ";
-                count = db.delete(TABLE.NOTE, selection, selectionArgs);
+                // 原实现直接拼接 "(null) AND _id>0"，selection 为空时该条件恒为假，
+                // 导致批量删除静默失效。这里改为按需拼接。
+                String deleteSelection = NoteColumns.ID + ">0";
+                if (!TextUtils.isEmpty(selection)) {
+                    deleteSelection += " AND (" + selection + ")";
+                }
+                count = db.delete(TABLE.NOTE, deleteSelection, selectionArgs);
                 break;
             case URI_NOTE_ITEM:
                 id = uri.getPathSegments().get(1);
@@ -271,35 +291,58 @@ public class NotesProvider extends ContentProvider {
         return (!TextUtils.isEmpty(selection) ? " AND (" + selection + ')' : "");
     }
 
+    /**
+     * 乐观锁：每次更新便签时把 version 加一。
+     *
+     * <p>原实现用字符串拼接 SQL，并且用 {@code String.replaceFirst()} 手工替换占位符，
+     * 既没有对 {@code selectionArgs} 判空，也容易受正则元字符和 SQL 注入影响。这里改用
+     * {@code execSQL(sql, bindArgs)} 由 SQLite 完成参数绑定。</p>
+     */
     private void increaseNoteVersion(long id, String selection, String[] selectionArgs) {
         StringBuilder sql = new StringBuilder(120);
         sql.append("UPDATE ");
         sql.append(TABLE.NOTE);
         sql.append(" SET ");
         sql.append(NoteColumns.VERSION);
-        sql.append("=" + NoteColumns.VERSION + "+1 ");
+        sql.append("=" + NoteColumns.VERSION + "+1");
 
-        if (id > 0 || !TextUtils.isEmpty(selection)) {
-            sql.append(" WHERE ");
-        }
+        java.util.ArrayList<String> args = new java.util.ArrayList<String>();
+        boolean hasWhere = false;
         if (id > 0) {
-            sql.append(NoteColumns.ID + "=" + String.valueOf(id));
+            sql.append(" WHERE ").append(NoteColumns.ID).append("=?");
+            args.add(String.valueOf(id));
+            hasWhere = true;
         }
         if (!TextUtils.isEmpty(selection)) {
-            String selectString = id > 0 ? parseSelection(selection) : selection;
-            for (String args : selectionArgs) {
-                selectString = selectString.replaceFirst("\\?", args);
+            sql.append(hasWhere ? " AND (" : " WHERE (").append(selection).append(")");
+            if (selectionArgs != null) {
+                for (String arg : selectionArgs) {
+                    args.add(arg);
+                }
             }
-            sql.append(selectString);
         }
 
-        mHelper.getWritableDatabase().execSQL(sql.toString());
+        if (args.isEmpty()) {
+            mHelper.getWritableDatabase().execSQL(sql.toString());
+        } else {
+            mHelper.getWritableDatabase().execSQL(sql.toString(), args.toArray(new String[args.size()]));
+        }
     }
 
     @Override
     public String getType(Uri uri) {
-        // TODO Auto-generated method stub
-        return null;
+        switch (mMatcher.match(uri)) {
+            case URI_NOTE:
+                return "vnd.android.cursor.dir/note";
+            case URI_NOTE_ITEM:
+                return "vnd.android.cursor.item/note";
+            case URI_DATA:
+                return "vnd.android.cursor.dir/data";
+            case URI_DATA_ITEM:
+                return "vnd.android.cursor.item/data";
+            default:
+                return null;
+        }
     }
 
 }

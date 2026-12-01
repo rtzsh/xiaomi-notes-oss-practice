@@ -34,6 +34,14 @@ import net.micode.notes.data.Notes.TextNote;
 import java.util.ArrayList;
 
 
+/**
+ * 便签的持久化门面：把 UI 层的增量修改缓存成 {@link ContentValues}，在
+ * {@link #syncNote} 时一次性写入 Provider。
+ *
+ * <p>内部类 {@code NoteData} 分别缓存文本 data 与通话 data 的 diff。新便签先 insert 拿到
+ * data id，老便签则用 {@code ContentProviderOperation} 批量 update。这样做的目的是减少
+ * 跨进程调用次数，并保证 note 与 data 的更新尽量原子。</p>
+ */
 public class Note {
     private ContentValues mNoteDiffValues;
     private NoteData mNoteData;
@@ -51,12 +59,20 @@ public class Note {
         values.put(NoteColumns.LOCAL_MODIFIED, 1);
         values.put(NoteColumns.PARENT_ID, folderId);
         Uri uri = context.getContentResolver().insert(Notes.CONTENT_NOTE_URI, values);
+        if (uri == null) {
+            // Provider 插入失败时会返回 null，原实现直接 uri.getPathSegments() 会 NPE
+            Log.e(TAG, "Insert new note failed, uri is null");
+            return 0;
+        }
 
         long noteId = 0;
         try {
             noteId = Long.valueOf(uri.getPathSegments().get(1));
         } catch (NumberFormatException e) {
             Log.e(TAG, "Get note id error :" + e.toString());
+            noteId = 0;
+        } catch (IndexOutOfBoundsException e) {
+            Log.e(TAG, "Get note id error, empty uri :" + uri);
             noteId = 0;
         }
         if (noteId == -1) {
