@@ -35,6 +35,7 @@ public class NotesListItem extends LinearLayout {
     private TextView mTitle;
     private TextView mTime;
     private TextView mCallName;
+    private TextView mAiTags;
     private NoteItemData mItemData;
     private CheckBox mCheckBox;
 
@@ -45,6 +46,7 @@ public class NotesListItem extends LinearLayout {
         mTitle = (TextView) findViewById(R.id.tv_title);
         mTime = (TextView) findViewById(R.id.tv_time);
         mCallName = (TextView) findViewById(R.id.tv_name);
+        mAiTags = (TextView) findViewById(R.id.tv_ai_tags);
         mCheckBox = (CheckBox) findViewById(android.R.id.checkbox);
     }
 
@@ -95,6 +97,14 @@ public class NotesListItem extends LinearLayout {
             }
         }
         mTime.setText(DateUtils.getRelativeTimeSpanString(data.getModifiedDate()));
+
+        // AI 标签：只在便签行展示，文件夹与通话便签保持原样
+        if (data.getType() == Notes.TYPE_NOTE && data.getAiTags().length() > 0) {
+            mAiTags.setText("# " + data.getAiTags().replace(',', ' '));
+            mAiTags.setVisibility(View.VISIBLE);
+        } else {
+            mAiTags.setVisibility(View.GONE);
+        }
 
         setBackground(data);
     }

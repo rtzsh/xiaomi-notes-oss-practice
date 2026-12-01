@@ -32,6 +32,17 @@ import net.micode.notes.data.Notes.TextNote;
 import net.micode.notes.tool.ResourceParser.NoteBgResources;
 
 
+/**
+ * 编辑态便签模型：把 note 元数据、data 正文、提醒时间、背景色、桌面小部件等信息
+ * 聚合在一个对象里，供 {@code NoteEditActivity} 读写。
+ *
+ * <p>所有 setter 都做了「值是否变化」的判断，只有真正变化才写入 {@link Note} 的 diff；
+ * {@link #saveNote()} 先判断便签是否值得保存（空便签、已删除、无修改都不写库），
+ * 再决定 insert 还是 update。这种设计避免了编辑过程中频繁落库。</p>
+ *
+ * <p>维护说明：新增 {@code mAiSummary}/{@code mAiTags} 字段，随 note 表 V5 一起持久化，
+ * 并提供 {@link #setAiSummary}、{@link #setAiTags} 供 AI 功能调用。</p>
+ */
 public class WorkingNote {
     // Note for the working note
     private Note mNote;
@@ -60,6 +71,11 @@ public class WorkingNote {
 
     private boolean mIsDeleted;
 
+    // AI 摘要与标签（维护新增）
+    private String mAiSummary = "";
+
+    private String mAiTags = "";
+
     private NoteSettingChangedListener mNoteSettingStatusListener;
 
     public static final String[] DATA_PROJECTION = new String[] {
@@ -78,7 +94,9 @@ public class WorkingNote {
             NoteColumns.BG_COLOR_ID,
             NoteColumns.WIDGET_ID,
             NoteColumns.WIDGET_TYPE,
-            NoteColumns.MODIFIED_DATE
+            NoteColumns.MODIFIED_DATE,
+            NoteColumns.AI_SUMMARY,
+            NoteColumns.AI_TAGS
     };
 
     private static final int DATA_ID_COLUMN = 0;
@@ -100,6 +118,10 @@ public class WorkingNote {
     private static final int NOTE_WIDGET_TYPE_COLUMN = 4;
 
     private static final int NOTE_MODIFIED_DATE_COLUMN = 5;
+
+    private static final int NOTE_AI_SUMMARY_COLUMN = 6;
+
+    private static final int NOTE_AI_TAGS_COLUMN = 7;
 
     // New note construct
     private WorkingNote(Context context, long folderId) {
@@ -137,6 +159,14 @@ public class WorkingNote {
                 mWidgetType = cursor.getInt(NOTE_WIDGET_TYPE_COLUMN);
                 mAlertDate = cursor.getLong(NOTE_ALERTED_DATE_COLUMN);
                 mModifiedDate = cursor.getLong(NOTE_MODIFIED_DATE_COLUMN);
+                mAiSummary = cursor.getString(NOTE_AI_SUMMARY_COLUMN);
+                mAiTags = cursor.getString(NOTE_AI_TAGS_COLUMN);
+                if (mAiSummary == null) {
+                    mAiSummary = "";
+                }
+                if (mAiTags == null) {
+                    mAiTags = "";
+                }
             }
             cursor.close();
         } else {
@@ -292,6 +322,46 @@ public class WorkingNote {
         mNote.setCallData(CallNote.CALL_DATE, String.valueOf(callDate));
         mNote.setCallData(CallNote.PHONE_NUMBER, phoneNumber);
         mNote.setNoteValue(NoteColumns.PARENT_ID, String.valueOf(Notes.ID_CALL_RECORD_FOLDER));
+    }
+
+    /**
+     * 保存大模型生成的摘要。只有内容变化时才写入 diff，避免无谓的数据库更新。
+     */
+    public void setAiSummary(String summary) {
+        if (!TextUtils.equals(mAiSummary, summary)) {
+            mAiSummary = summary == null ? "" : summary;
+            mNote.setNoteValue(NoteColumns.AI_SUMMARY, mAiSummary);
+        }
+    }
+
+    /**
+     * 保存标签，标签之间用英文逗号分隔，便于列表页直接展示。
+     */
+    public void setAiTags(java.util.List<String> tags) {
+        StringBuilder sb = new StringBuilder();
+        if (tags != null) {
+            for (String tag : tags) {
+                if (!TextUtils.isEmpty(tag)) {
+                    if (sb.length() > 0) {
+                        sb.append(',');
+                    }
+                    sb.append(tag.trim());
+                }
+            }
+        }
+        String value = sb.toString();
+        if (!TextUtils.equals(mAiTags, value)) {
+            mAiTags = value;
+            mNote.setNoteValue(NoteColumns.AI_TAGS, mAiTags);
+        }
+    }
+
+    public String getAiSummary() {
+        return mAiSummary == null ? "" : mAiSummary;
+    }
+
+    public String getAiTags() {
+        return mAiTags == null ? "" : mAiTags;
     }
 
     public boolean hasClockAlert() {

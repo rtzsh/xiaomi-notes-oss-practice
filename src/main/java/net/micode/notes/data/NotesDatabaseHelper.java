@@ -27,10 +27,26 @@ import net.micode.notes.data.Notes.DataConstants;
 import net.micode.notes.data.Notes.NoteColumns;
 
 
+/**
+ * SQLite 建库、升级与触发器管理。
+ *
+ * <p>数据库包含两张表：{@code note}（便签/文件夹元数据）与 {@code data}（正文、通话信息）。
+ * 大量业务一致性由 SQL 触发器保证，而不是放在 Java 代码里，例如：</p>
+ * <ul>
+ *   <li>插入/删除/移动便签时自动维护所属文件夹的 {@code notes_count}；</li>
+ *   <li>data 表正文变化时自动同步 note 表的 {@code snippet}，列表页因此无需 JOIN；</li>
+ *   <li>删除便签时级联删除其 data，删除文件夹时级联删除子便签；</li>
+ *   <li>便签移入回收站时，其子便签一并移入。</li>
+ * </ul>
+ *
+ * <p>{@link #onUpgrade} 采用逐版本升级：v1→v2 重建表，v2→v3 增加 gtask_id 与回收站，
+ * v3→v4 增加乐观锁 version，v4→v5 增加 AI 摘要与标签列。每一步只做增量变更，保证
+ * 老用户数据不丢失。</p>
+ */
 public class NotesDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "note.db";
 
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
 
     public interface TABLE {
         public static final String NOTE = "note";
@@ -60,7 +76,9 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
             NoteColumns.LOCAL_MODIFIED + " INTEGER NOT NULL DEFAULT 0," +
             NoteColumns.ORIGIN_PARENT_ID + " INTEGER NOT NULL DEFAULT 0," +
             NoteColumns.GTASK_ID + " TEXT NOT NULL DEFAULT ''," +
-            NoteColumns.VERSION + " INTEGER NOT NULL DEFAULT 0" +
+            NoteColumns.VERSION + " INTEGER NOT NULL DEFAULT 0," +
+            NoteColumns.AI_SUMMARY + " TEXT NOT NULL DEFAULT ''," +
+            NoteColumns.AI_TAGS + " TEXT NOT NULL DEFAULT ''" +
         ")";
 
     private static final String CREATE_DATA_TABLE_SQL =
@@ -322,6 +340,11 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
             oldVersion++;
         }
 
+        if (oldVersion == 4) {
+            upgradeToV5(db);
+            oldVersion++;
+        }
+
         if (reCreateTriggers) {
             reCreateNoteTableTriggers(db);
             reCreateDataTableTriggers(db);
@@ -358,5 +381,18 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
     private void upgradeToV4(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE " + TABLE.NOTE + " ADD COLUMN " + NoteColumns.VERSION
                 + " INTEGER NOT NULL DEFAULT 0");
+    }
+
+    /**
+     * V5：为 AI 摘要与标签增加持久化列。
+     *
+     * <p>使用 {@code ALTER TABLE ... ADD COLUMN} 而非重建表，保证老用户升级时不丢数据；
+     * 两列都带默认值，因此历史便签无需回填。</p>
+     */
+    private void upgradeToV5(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE " + TABLE.NOTE + " ADD COLUMN " + NoteColumns.AI_SUMMARY
+                + " TEXT NOT NULL DEFAULT ''");
+        db.execSQL("ALTER TABLE " + TABLE.NOTE + " ADD COLUMN " + NoteColumns.AI_TAGS
+                + " TEXT NOT NULL DEFAULT ''");
     }
 }

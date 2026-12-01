@@ -17,6 +17,22 @@
 package net.micode.notes.data;
 
 import android.net.Uri;
+/**
+ * 便签应用的“数据契约”中心：集中定义 ContentProvider 的 authority、Uri、表名、
+ * 便签/文件夹类型以及 note、data 两张表的全部列名。
+ *
+ * <p>设计要点：</p>
+ * <ul>
+ *   <li>采用「note 表存元数据 + data 表存正文」的分离设计，一个便签可以挂多条 data
+ *       （文本、通话记录），便于扩展附件类数据；</li>
+ *   <li>系统文件夹使用负数 id（{@link #ID_ROOT_FOLDER}、{@link #ID_TEMPARAY_FOLDER}、
+ *       {@link #ID_CALL_RECORD_FOLDER}、{@link #ID_TRASH_FOLER}），与自增的正数 id 隔离；</li>
+ *   <li>列名以常量形式暴露，Provider、Model、UI 三层共享，避免字符串散落。</li>
+ * </ul>
+ *
+ * <p>维护说明：V5 起在 {@link NoteColumns} 中新增 {@code ai_summary} 与 {@code ai_tags}
+ * 两列，用于持久化大模型生成的摘要和标签。</p>
+ */
 public class Notes {
     public static final String AUTHORITY = "micode_notes";
     public static final String TAG = "Notes";
@@ -165,6 +181,18 @@ public class Notes {
          * <P> Type : INTEGER (long) </P>
          */
         public static final String VERSION = "version";
+
+        /**
+         * 大模型生成的便签摘要（维护新增，V5 版本加入）
+         * <P> Type : TEXT </P>
+         */
+        public static final String AI_SUMMARY = "ai_summary";
+
+        /**
+         * 大模型生成的便签标签，多个标签以英文逗号分隔（维护新增，V5 版本加入）
+         * <P> Type : TEXT </P>
+         */
+        public static final String AI_TAGS = "ai_tags";
     }
 
     public interface DataColumns {

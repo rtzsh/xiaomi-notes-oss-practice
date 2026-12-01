@@ -20,6 +20,7 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.app.ProgressDialog;
 import android.app.SearchManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ContentUris;
@@ -53,6 +54,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import net.micode.notes.R;
+import net.micode.notes.ai.AiResult;
+import net.micode.notes.ai.NoteAiService;
 import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.TextNote;
 import net.micode.notes.model.WorkingNote;
@@ -72,6 +75,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 
+/**
+ * 便签编辑页：同时支持普通文本模式与清单（check list）模式。
+ *
+ * <p>普通模式用一个 {@code EditText} 承载全文；清单模式把每一行拆成一个
+ * {@code NoteEditText + CheckBox}，通过 {@link #getWorkingText()} 把界面状态重新拼回
+ * 带「√ / □」前缀的纯文本，从而复用同一套存储格式。</p>
+ *
+ * <p>生命周期上，{@code onPause} 与 {@code onBackPressed} 都会调用 {@link #saveNote()}，
+ * {@code onSaveInstanceState} 会先保存新便签以拿到 id，避免进程被回收后无法恢复。
+ * 维护新增「AI 摘要与标签」菜单，调用 {@code NoteAiService} 并把结果写回便签。</p>
+ */
 public class NoteEditActivity extends Activity implements OnClickListener,
         NoteSettingChangedListener, OnTextViewChangeListener {
     private class HeadViewHolder {
@@ -430,7 +444,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         if (id == R.id.btn_set_bg_color) {
             mNoteBgColorSelector.setVisibility(View.VISIBLE);
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
-                    -                    View.VISIBLE);
+                    View.VISIBLE);
         } else if (sBgSelectorBtnsMap.containsKey(id)) {
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
                     View.GONE);
@@ -547,14 +561,91 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             case R.id.menu_delete_remind:
                 mWorkingNote.setAlertDate(0, false);
                 break;
+            case R.id.menu_ai_summary:
+                requestAiSummary();
+                break;
             default:
                 break;
         }
         return true;
     }
 
-    private void setReminder() {
-        DateTimePickerDialog d = new DateTimePickerDialog(this, System.currentTimeMillis());
+    /**
+     * 触发 AI 摘要。优先使用配置好的大模型，未配置或调用失败时由
+     * {@link NoteAiService} 自动降级为本地摘要。
+     */
+    private void requestAiSummary() {
+        getWorkingText();
+        final String content = mWorkingNote.getContent();
+        if (TextUtils.isEmpty(content)) {
+            showToast(R.string.ai_empty_note);
+            return;
+        }
+
+        final ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage(getString(R.string.ai_analyzing));
+        progress.setCanceledOnTouchOutside(false);
+        progress.show();
+
+        NoteAiService.summarize(this, content, new NoteAiService.Callback() {
+            public void onResult(AiResult result) {
+                if (isFinishing()) {
+                    return;
+                }
+                progress.dismiss();
+                showAiResultDialog(result);
+            }
+        });
+    }
+
+    /** 展示摘要与标签，用户可以把结果写回便签或直接插入正文。 */
+    private void showAiResultDialog(final AiResult result) {
+        StringBuilder message = new StringBuilder();
+        message.append(getString(R.string.ai_summary_label)).append(":\n")
+                .append(result.getSummary());
+        if (!result.getTags().isEmpty()) {
+            message.append("\n\n").append(getString(R.string.ai_tags_label)).append(": ")
+                    .append(TextUtils.join(" / ", result.getTags()));
+        }
+        message.append("\n\n").append(getString(result.isRemote()
+                ? R.string.ai_source_remote : R.string.ai_source_local));
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.menu_ai_summary)
+                .setMessage(message.toString())
+                .setPositiveButton(R.string.ai_save, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        mWorkingNote.setAiSummary(result.getSummary());
+                        mWorkingNote.setAiTags(result.getTags());
+                        saveNote();
+                        showToast(R.string.ai_saved);
+                    }
+                })
+                .setNeutralButton(R.string.ai_insert, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        insertAiText(result.getSummary());
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void insertAiText(String text) {
+        if (TextUtils.isEmpty(text)) {
+            return;
+        }
+        if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+            // 清单模式下正文由多个 EditText 组成，直接写回模型
+            mWorkingNote.setWorkingText(text + "\n" + mWorkingNote.getContent());
+            switchToListMode(mWorkingNote.getContent());
+            return;
+        }
+        int start = Math.max(0, mNoteEditor.getSelectionStart());
+        mNoteEditor.getText().insert(start, text + "\n");
+        mNoteEditor.setSelection(Math.min(mNoteEditor.length(), start + text.length() + 1));
+    }
+
+    private void setReminder() {        DateTimePickerDialog d = new DateTimePickerDialog(this, System.currentTimeMillis());
         d.setOnDateTimeSetListener(new OnDateTimeSetListener() {
             public void OnDateTimeSet(AlertDialog dialog, long date) {
                 mWorkingNote.setAlertDate(date	, true);
