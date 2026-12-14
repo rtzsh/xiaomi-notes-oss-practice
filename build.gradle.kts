@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "net.micode.notes"
     compileSdk = 36
+    useLibrary("org.apache.http.legacy")
 
     defaultConfig {
         applicationId = "net.micode.notes"
