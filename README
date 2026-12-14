@@ -8,6 +8,7 @@
 - `member-wangchenye`、`member-yuanshiwen`、`member-gongjian`：三位成员的分支
 - `doc/`：泛读标注维护报告、质量分析报告、团队自评表、汇报 PPT 与项目说明
 - `src/`：源代码（`main` 与 `test`）
+- `members/`：每位成员的个人工作说明
 
 构建、测试与演示步骤见 [doc/项目说明.md](doc/项目说明.md)。
 
