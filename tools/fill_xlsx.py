@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Fill the team self-evaluation workbook."""
 import os
 from openpyxl import load_workbook
@@ -10,7 +10,7 @@ OUT = r"C:\Users\Lenovo\Documents\deepseek-harness\default-workspace\oss-practic
 wb = load_workbook(os.path.join(ASSETS, "实践考评-阅读维护开源软件的团队自评报告模板.xlsx"))
 ws = wb["Sheet1"]
 
-ws["A2"] = "项目团队成员：王陈业、袁诗文、龚建"
+ws["A2"] = "项目团队成员：陈陈业、袁诗文、龚建"
 
 values = {
     "B4": "data、model、tool、gtask、ui 共 5 个包，39 个类，约 8 600 行代码",
@@ -27,8 +27,8 @@ values = {
     "B11": "8 张（用例图、包图、类图、架构图 2 张、运行截图 3 张）",
     "B12": "8 页",
     "B13": "1 张（最长方法与圈复杂度对比图）",
-    "B15": "王陈业：1.10；袁诗文：1.00；龚建：0.90。说明：贡献度按代码量、文档撰写与答辩分工综合评定，"
-           "平均值为 1.0；王陈业任组长，负责统筹、版本库、构建、Android 12+ 兼容性迁移与数据层缺陷修复；"
+    "B15": "陈陈业：1.10；袁诗文：1.00；龚建：0.90。说明：贡献度按代码量、文档撰写与答辩分工综合评定，"
+           "平均值为 1.0；陈陈业任组长，负责统筹、版本库、构建、Android 12+ 兼容性迁移与数据层缺陷修复；"
            "袁诗文负责 AI 智能摘要与标签的算法、接口、数据库迁移与单元测试；龚建负责 Markdown 导出、"
            "AI 设置入口、列表页集成与质量分析数据整理。",
 }
