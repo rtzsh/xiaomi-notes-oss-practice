@@ -326,6 +326,13 @@ add_bullets(tf, [
 ], size=17, spacing=14)
 add_notes(s, "现场演示顺序：新建便签 → AI 摘要 → 保存标签 → 列表查看 → 导出 Markdown。")
 
+# 内容页均使用自绘文本框/图片，删除空的正文占位符，避免编辑视图出现
+# “单击此处添加文本”的提示覆盖正文。
+for slide in prs.slides:
+    for shape in list(slide.shapes):
+        if shape.is_placeholder and shape.placeholder_format.idx == 1:
+            shape._element.getparent().remove(shape._element)
+
 prs.save(OUT)
 print("pptx saved:", OUT, "slides:", len(prs.slides))
 
