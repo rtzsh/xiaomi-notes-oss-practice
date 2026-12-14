@@ -303,7 +303,8 @@ public class BackupUtils {
                 return null;
             }
             mFileName = file.getName();
-            mFileDirectory = mContext.getString(R.string.file_path);
+            // 记录完整目录，提示信息里能直接找到导出文件
+            mFileDirectory = file.getParent();
             PrintStream ps = null;
             try {
                 FileOutputStream fos = new FileOutputStream(file);
@@ -324,7 +325,12 @@ public class BackupUtils {
      */
     private static File generateFileMountedOnSDcard(Context context, int filePathResId, int fileNameFormatResId) {
         StringBuilder sb = new StringBuilder();
-        sb.append(Environment.getExternalStorageDirectory());
+        // 写入应用专属外部目录，Android 9/10+ 无需存储权限，避免公共目录的权限与 SELinux 限制
+        File baseDir = context.getExternalFilesDir(null);
+        if (baseDir == null) {
+            return null;
+        }
+        sb.append(baseDir.getAbsolutePath());
         sb.append(context.getString(filePathResId));
         File filedir = new File(sb.toString());
         sb.append(context.getString(
@@ -335,7 +341,8 @@ public class BackupUtils {
 
         try {
             if (!filedir.exists()) {
-                filedir.mkdir();
+                // 目录可能有多级（/MIUI/notes/），单层 mkdir 在 MIUI 目录不存在时会失败
+                filedir.mkdirs();
             }
             if (!file.exists()) {
                 file.createNewFile();

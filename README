@@ -13,18 +13,19 @@
 - `master`：原始代码，仅初始导入，不再修改
 - `develop`：标注 + 维护后的最终版本（默认分支）
 - `member-wangchenye`、`member-yuanshiwen`、`member-gongjian`：三位成员的分支
-- `doc/`：泛读标注维护报告、质量分析报告、团队自评表、汇报 PPT 与项目说明
+- `doc/`：泛读标注维护报告、质量分析报告、团队自评表、汇报 PPT、功能描述与测试手册、项目说明
 - `src/`：源代码（`main` 与 `test`）
 - `members/`：每位成员的个人工作说明
 
-构建、测试与演示步骤见 [doc/项目说明.md](doc/项目说明.md)。
+构建、测试与演示步骤见 [doc/项目说明.md](doc/项目说明.md)，逐项功能验收见
+[doc/小米便签软件功能描述与测试手册.docx](doc/小米便签软件功能描述与测试手册.docx)。
 
 ## Android Studio 运行
 
 1. 用 Android Studio 打开本目录，等待 Gradle 同步完成（首次需联网下载 AGP 9.0.0 与 Kotlin 依赖）；
 2. 启动雷电模拟器（或任意 Android 设备），确认 `adb devices` 能看到设备；
 3. 右上角运行配置选择 `xiaomi-notes`，设备选择该模拟器，点击 Run（或 Shift+F10）；
-4. 构建产物位于 `build/outputs/apk/debug/app-debug.apk`。
+4. 构建产物位于 `build/outputs/apk/debug/xiaomi-notes-debug.apk`。
 
 项目使用 Gradle Wrapper 9.4.1（`gradlew.bat`）。如果本机无法访问 `services.gradle.org`，可先准备
 `gradle-9.4.1-bin.zip` 或直接使用本机已安装的 Gradle 9.4.1。
