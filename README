@@ -1,3 +1,20 @@
+# 小米便签阅读、标注与维护（课程实践）
+
+本仓库是《阅读、分析和维护开源软件》课程实践的成果，对象为小米便签社区开源版
+[MiCode/Notes](https://github.com/MiCode/Notes)（Apache License 2.0）。
+
+- `master`：原始代码，仅初始导入，不再修改
+- `develop`：标注 + 维护后的最终版本（默认分支）
+- `member-wangchenye`、`member-yuanshiwen`、`member-gongjian`：三位成员的分支
+- `doc/`：泛读标注维护报告、质量分析报告、团队自评表、汇报 PPT 与项目说明
+- `src/`：源代码（`main` 与 `test`）
+
+构建、测试与演示步骤见 [doc/项目说明.md](doc/项目说明.md)。
+
+---
+
+## 原始项目说明
+
 [中文]
 
 1. MiCode便签是小米便签的社区开源版，由MIUI团队(www.miui.com) 发起并贡献第一批代码，遵循NOTICE文件所描述的开源协议，
