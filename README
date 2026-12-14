@@ -3,6 +3,13 @@
 本仓库是《阅读、分析和维护开源软件》课程实践的成果，对象为小米便签社区开源版
 [MiCode/Notes](https://github.com/MiCode/Notes)（Apache License 2.0）。
 
+## 团队
+
+- 组长：王陈业（rtzsh）
+- 成员：袁诗文（shizi-shizi）、龚建（Mr-ship）
+
+## 仓库结构
+
 - `master`：原始代码，仅初始导入，不再修改
 - `develop`：标注 + 维护后的最终版本（默认分支）
 - `member-wangchenye`、`member-yuanshiwen`、`member-gongjian`：三位成员的分支
