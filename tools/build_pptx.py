@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Build the final 10-slide, 8-minute results presentation."""
+"""Build the final 11-slide, 8-minute results presentation."""
 import os
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -18,7 +18,7 @@ BLUE = RGBColor(0x2E, 0x6D, 0xA4)
 GREEN = RGBColor(0x2E, 0x7D, 0x4F)
 PURPLE = RGBColor(0x6B, 0x4F, 0x9A)
 
-# 以定稿的 12 页 deck 为基础，只保留前 10 页，再重排为 10 页成果汇报。
+# 以定稿的 12 页 deck 为基础，保留前 11 页，再重排为 11 页成果汇报。
 # 先删页、后修改已有页，不新增 slide，避免 python-pptx 复用 partname。
 prs = Presentation(os.path.join(ASSETS, "base12.pptx"))
 
@@ -31,7 +31,7 @@ def delete_slide(index):
     lst.remove(slides[index])
 
 
-for idx in (11, 10):
+for idx in (11,):
     delete_slide(idx)
 
 
@@ -232,11 +232,45 @@ p.alignment = PP_ALIGN.CENTER
 r = p.add_run()
 r.text = "2026 年 12 月 · github.com/rtzsh/xiaomi-notes-oss-practice"
 style_run(r, 11, False, GRAY)
-add_notes(s, "各位老师好，我们汇报小米便签课程实践的成果。汇报按 8 分钟设计：团队贡献 2 分钟、功能展示 3 分钟、质量与测试 1.5 分钟、运行与总结 1.5 分钟。")
+add_notes(s, "各位老师好，我们汇报小米便签课程实践的成果。汇报按 8 分钟设计：维护前缺陷 0.5 分钟、团队贡献 2 分钟、功能展示 3 分钟、质量与测试 1 分钟、运行与现场演示 1.5 分钟。")
 
 
-# ---------- slide 2: results and team ----------
+# ---------- slide 2: defects before maintenance ----------
 s = prs.slides[1]
+set_title(s, "维护前：原始代码存在哪些问题")
+clear_slide_except_title(s)
+add_card(s, 0.45, 1.22, 4.0, 4.45, "构建与运行：直接阻断", [
+    "Android 12+ 组件缺 exported 声明",
+    "Notification.setLatestEventInfo 已删除",
+    "Apache HttpClient 无兼容库",
+    "没有 Gradle 配置，只能手工编译",
+], RED, RGBColor(0xFF, 0xF3, 0xF3), size=13.5, anchor_middle=True)
+add_card(s, 4.65, 1.22, 4.0, 4.45, "数据层：必现缺陷", [
+    "通话便签 SQL 函数不存在，创建即崩",
+    "批量删除 selection=null，静默失效",
+    "版本更新 NPE / SQL 注入",
+    "两处 Cursor 泄漏",
+    "新建便签 insert=null 时 NPE",
+], RGBColor(0xB4, 0x5A, 0x00), RGBColor(0xFF, 0xF8, 0xEA), size=13.5, anchor_middle=True)
+add_card(s, 8.85, 1.22, 4.0, 4.45, "工程质量：历史债务", [
+    "SqlNote.setContent 132 行 / 复杂度 53",
+    "19 个方法 >50 行；26 个方法复杂度 >10",
+    "12 处 TODO；42 处 printStackTrace",
+    "8 处 catch(Exception) 吞异常",
+    "605 处硬编码字符串",
+], PURPLE, RGBColor(0xFA, 0xF4, 0xFB), size=13.5, anchor_middle=True)
+
+tb, tf = body_box(s, 0.45, 5.95, 12.4, 0.55)
+tf.clear()
+p = tf.paragraphs[0]
+r = p.add_run()
+r.text = "维护前状态：构建/运行受阻、数据层必现缺陷、质量债集中；接下来按团队分工展示修复与新增成果。"
+style_run(r, 12, False, GRAY)
+add_notes(s, "这一页先说明维护前的原始状态：工程在现代 Android 上直接构建和运行受阻；数据层有 5 个必现缺陷，比如通话便签创建即崩、批量删除静默失效；质量分析显示还有长方法、异常吞掉、硬编码等历史债务。后面再看我们怎么修、团队怎么分工。")
+
+
+# ---------- slide 3: results and team ----------
+s = prs.slides[2]
 set_title(s, "项目成果与团队分工")
 clear_slide_except_title(s)
 add_metric(s, 0.45, 1.12, 2.85, 0.95, "46", "维护后 Java 类（原 39）", BLUE)
@@ -273,7 +307,7 @@ add_notes(s, "团队贡献是汇报重点：三个人各负责一条主线，最
 
 
 # ---------- slide 3: feature overview ----------
-s = prs.slides[2]
+s = prs.slides[3]
 set_title(s, "功能全景：21 项功能")
 clear_slide_except_title(s)
 add_feature_card(s, 0.45, 1.25, 2.95, 4.65, "便签基础  7 项", [
@@ -298,7 +332,7 @@ add_notes(s, "这一页把功能一次铺开：基础 7、组织检索 6、导�
 
 
 # ---------- slide 4: Wang contribution ----------
-s = prs.slides[3]
+s = prs.slides[4]
 set_title(s, "团队贡献 1：王陈业——兼容与缺陷修复")
 clear_slide_except_title(s)
 add_card(s, 0.45, 1.22, 6.0, 4.65, "构建与 Android 12+ 兼容", [
@@ -325,7 +359,7 @@ add_notes(s, "王陈业负责两条线：一条是把 2013 年的工程搬到现
 
 
 # ---------- slide 5: Yuan contribution ----------
-s = prs.slides[4]
+s = prs.slides[5]
 set_title(s, "团队贡献 2：袁诗文——LLM AI 功能")
 clear_slide_except_title(s)
 add_phone(s, "func_ai.png", 0.55, 1.30, 2.35, "AI 结果框：摘要、标签、来源")
@@ -342,7 +376,7 @@ add_notes(s, "袁诗文负责 LLM 功能。左边是实际运行结果：未配�
 
 
 # ---------- slide 6: Gong contribution ----------
-s = prs.slides[5]
+s = prs.slides[6]
 set_title(s, "团队贡献 3：龚健——Markdown 与 AI 设置")
 clear_slide_except_title(s)
 add_phone(s, "func_export_md.png", 0.55, 1.30, 2.35, "Markdown：系统文件选择器")
@@ -359,7 +393,7 @@ add_notes(s, "龚健负责 Markdown 导出和 AI 设置入口。导出走 Androi
 
 
 # ---------- slide 7: run screenshots 1 ----------
-s = prs.slides[6]
+s = prs.slides[7]
 set_title(s, "运行实拍 1：便签基础与清单")
 clear_slide_except_title(s)
 add_phone(s, "func_list2.png", 0.42, 1.30, 2.05, "列表页：文件夹与便签")
@@ -375,7 +409,7 @@ add_notes(s, "从这一页开始是实际运行截图，全部来自 Android 9 �
 
 
 # ---------- slide 8: run screenshots 2 ----------
-s = prs.slides[7]
+s = prs.slides[8]
 set_title(s, "运行实拍 2：组织、提醒与检索")
 clear_slide_except_title(s)
 add_phone(s, "func_folder_list.png", 0.42, 1.30, 2.05, "文件夹：新建并显示便签数")
@@ -392,7 +426,7 @@ add_notes(s, "第二组实拍：文件夹、批量多选、提醒。搜索在功
 
 
 # ---------- slide 9: quality and tests ----------
-s = prs.slides[8]
+s = prs.slides[9]
 set_title(s, "质量改进与验收结果")
 clear_slide_except_title(s)
 add_metric(s, 0.45, 1.12, 2.85, 0.95, "22/22", "JUnit 用例通过", GREEN)
@@ -423,7 +457,7 @@ add_notes(s, "质量与验收：22 个单元测试 7+7+8 全部通过，21 项�
 
 
 # ---------- slide 10: local run and demo ----------
-s = prs.slides[9]
+s = prs.slides[10]
 set_title(s, "本地运行与现场演示")
 clear_slide_except_title(s)
 s.shapes.add_picture(os.path.join(ASSETS, "studio_run_crop.png"), Inches(0.55), Inches(1.30), width=Inches(6.05))
@@ -439,10 +473,10 @@ add_side_text(s, 7.0, 1.20, 5.85, 5.7, "从源码到运行", [
     "设备：雷电模拟器 Android 9（SHARK KTUS-H0）",
     "Run / Shift+F10 自动安装并启动",
     "APK：build/outputs/apk/debug/xiaomi-notes-debug.apk",
-    "8 分钟路线：贡献 2' → 功能 3' → 测试 1.5' → 演示 1.5'",
+    "8 分钟路线：维护前 0.5' → 贡献 2' → 功能 3' → 测试 1' → 演示 1.5'",
     "现场顺序：新建 → 清单 → 提醒 → AI → 导出",
 ], size=13.5)
-add_notes(s, "最后是本地运行与演示。Android Studio 已经能直接 Run，设备是雷电模拟器 Android 9。8 分钟节奏：团队贡献约 2 分钟，功能展示 3 分钟，质量与测试 1.5 分钟，最后 1.5 分钟现场演示新建、清单、提醒、AI 摘要和导出。")
+add_notes(s, "最后是本地运行与演示。Android Studio 已经能直接 Run，设备是雷电模拟器 Android 9。8 分钟节奏：维护前缺陷 0.5 分钟，团队贡献 2 分钟，功能展示 3 分钟，质量与测试 1 分钟，最后 1.5 分钟现场演示新建、清单、提醒、AI 摘要和导出。")
 
 # 去掉任何残留的空正文占位符
 for slide in prs.slides:
